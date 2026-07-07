@@ -1,67 +1,122 @@
-import datetime
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
-from fastapi.staticfiles import StaticFiles
-
-app = FastAPI()
-
-# Главная страница с предложением оплатить
-INDEX_HTML = """
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-    <meta charset="utf-8">
-    <title>Какой сегодня день?</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Премиальный Календарь</title>
     <style>
-        body { font-family: Arial, sans-serif; text-align: center; margin-top: 15%; background: #f0f2f5; }
-        .box { background: white; padding: 30px; display: inline-block; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        h1 { color: #333; }
-        .pay-btn { background: #007bff; color: white; padding: 12px 24px; border: none; border-radius: 5px; font-size: 18px; cursor: pointer; text-decoration: none; display: inline-block; }
-        .pay-btn:hover { background: #0056b3; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        body { background: #0b0c10; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+        
+        /* Главная карточка */
+        .card { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.08); padding: 40px 30px; border-radius: 24px; text-align: center; max-width: 400px; width: 100%; box-shadow: 0 20px 40px rgba(0,0,0,0.5); transition: all 0.5s ease; }
+        h1 { font-size: 28px; font-weight: 700; background: linear-gradient(45deg, #fff, #888); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 12px; }
+        p { color: #8a8a93; font-size: 15px; line-height: 1.5; margin-bottom: 30px; }
+        .price { font-size: 48px; font-weight: 800; color: #007aff; margin-bottom: 30px; letter-spacing: -1px; }
+        .price span { font-size: 20px; font-weight: 400; color: #8a8a93; }
+        
+        /* Кнопки */
+        .btn { background: #007aff; color: white; border: none; padding: 16px; font-size: 16px; font-weight: 600; border-radius: 14px; cursor: pointer; width: 100%; transition: all 0.2s; box-shadow: 0 4px 15px rgba(0, 122, 255, 0.3); }
+        .btn:hover { background: #0063cc; transform: translateY(-1px); }
+        .btn:active { transform: translateY(1px); }
+        
+        /* Модальное окно платежа */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(8px); justify-content: center; align-items: center; z-index: 100; }
+        .modal-content { background: #1c1c1e; border: 1px solid #2c2c2e; padding: 30px; border-radius: 24px; width: 90%; max-width: 360px; text-align: left; }
+        .modal h2 { font-size: 20px; margin-bottom: 20px; color: #fff; font-weight: 600; }
+        .input-group { margin-bottom: 18px; }
+        .input-group label { display: block; font-size: 11px; color: #aeaeae; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .input-group input { width: 100%; padding: 12px; background: #2c2c2e; border: 1px solid transparent; border-radius: 10px; font-size: 16px; color: #fff; transition: border 0.2s; }
+        .input-group input:focus { outline: none; border-color: #007aff; }
+        
+        /* Анимация загрузки */
+        .loader-wrapper { display: none; text-align: center; padding: 20px 0; }
+        .loader { border: 3px solid #2c2c2e; border-top: 3px solid #007aff; border-radius: 50%; width: 35px; height: 35px; animation: spin 0.8s linear infinite; margin: 0 auto 15px; }
+        .loader-text { font-size: 14px; color: #8a8a93; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        /* Экран успеха */
+        .hidden { display: none; }
+        .date-display { font-size: 36px; font-weight: 700; background: linear-gradient(45deg, #34c759, #007aff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin: 25px 0; letter-spacing: -0.5px; }
+        .success-icon { font-size: 50px; margin-bottom: 15px; display: inline-block; animation: pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
     </style>
 </head>
 <body>
-    <div class="box">
-        <h1>Какой сегодня день?</h1>
-        <p>Узнайте самую актуальную дату прямо сейчас!</p>
-        <p>Стоимость: <b>10 рублей / 0.1 USDT</b></p>
-        <!-- Ссылка ведет на создание счета (здесь заглушка, заменяется на ссылку от платежки) -->
-        <a href="/pay" class="pay-btn">Оплатить доступ</a>
+
+    <!-- Экран 1: Предложение купить -->
+    <div class="card" id="mainCard">
+        <h1>Premium Calendar</h1>
+        <p>Получите мгновенный доступ к верифицированным и сверхточным данным о текущих сутках.</p>
+        <div class="price">9.99 <span>₽</span></div>
+        <button class="btn" onclick="openModal()">Узнать дату</button>
     </div>
+
+    <!-- Экран 2: Форма оплаты -->
+    <div class="modal" id="payModal">
+        <div class="modal-content" id="modalBody">
+            <div id="formFields">
+                <h2>Безопасная оплата</h2>
+                <div class="input-group">
+                    <label>Номер карты</label>
+                    <input type="text" placeholder="4444 4444 4444 4444" maxlength="19" inputmode="numeric">
+                </div>
+                <div style="display: flex; gap: 12px;">
+                    <div class="input-group" style="flex: 1;">
+                        <label>Срок действия</label>
+                        <input type="text" placeholder="MM/YY" maxlength="5" inputmode="numeric">
+                    </div>
+                    <div class="input-group" style="flex: 1;">
+                        <label>CVC / CVV</label>
+                        <input type="password" placeholder="***" maxlength="3" inputmode="numeric">
+                    </div>
+                </div>
+                <button class="btn" onclick="startPayment()">Подтвердить и оплатить</button>
+            </div>
+            
+            <!-- Лоадер внутри модалки -->
+            <div class="loader-wrapper" id="loaderBlock">
+                <div class="loader"></div>
+                <div class="loader-text">Авторизация платежа...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Экран 3: Показ даты -->
+    <div class="card hidden" id="dateCard">
+        <span class="success-icon">✦</span>
+        <h1>Доступ открыт</h1>
+        <p>Транзакция завершена успешно. Сегодняшний день:</p>
+        <div class="date-display" id="todayDate"></div>
+        <p style="font-size: 12px; color: #48484a; margin-bottom: 0;">Подписка активна до конца дня.</p>
+    </div>
+
+    <script>
+        function openModal() {
+            document.getElementById('payModal').style.display = 'flex';
+        }
+
+        function startPayment() {
+            // Переключаем интерфейс на загрузку
+            document.getElementById('formFields').style.display = 'none';
+            document.getElementById('loaderBlock').style.display = 'block';
+            
+            // Имитируем процессинг банка
+            setTimeout(() => {
+                document.getElementById('payModal').style.display = 'none';
+                document.getElementById('mainCard').classList.add('hidden');
+                
+                // Генерируем красивую дату на русском
+                const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+                let today = new Date().toLocaleDateString('ru-RU', options);
+                
+                // Делаем первую букву дня недели заглавной
+                today = today.charAt(0).toUpperCase() + today.slice(1);
+                
+                document.getElementById('todayDate').innerText = today;
+                document.getElementById('dateCard').classList.remove('hidden');
+            }, 2500);
+        }
+    </script>
 </body>
 </html>
-"""
-
-# Страница, которая открывается ПОСЛЕ оплаты
-DATE_HTML = """
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <title>Сегодняшняя дата</title>
-    <style>
-        body { font-family: Arial, sans-serif; text-align: center; margin-top: 15%; background: #e8f5e9; }
-        .box { background: white; padding: 40px; display: inline-block; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: 2px solid #4caf50; }
-        h1 { color: #2e7d32; font-size: 48px; margin: 10px 0; }
-    </style>
-</head>
-<body>
-    <div class="box">
-        <p>Спасибо за оплату! Сегодня:</p>
-        <h1>{date_str}</h1>
-        <p>Возвращайтесь завтра!</p>
-    </div>
-</body>
-</html>
-"""
-
-@app.get("/", response_class=HTMLResponse)
-async def read_root():
-    return INDEX_HTML
-
-@app.get("/pay")
-async def pay_redirect():
-    # В реальном приложении здесь отправляется запрос к API CryptoBot/ЮMoney,
-    # получается ссылка на оплату, и юзер редиректится туда.
-    # Для демонстрации сразу переводим на страницу «успешной оплаты».
-    return HTMLResponse(content=DATE_HTML.format(date_str=datetime.date.today().strftime("%d.%m.%Y")))

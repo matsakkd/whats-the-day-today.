@@ -1,0 +1,67 @@
+import datetime
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+app = FastAPI()
+
+# Главная страница с предложением оплатить
+INDEX_HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Какой сегодня день?</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 15%; background: #f0f2f5; }
+        .box { background: white; padding: 30px; display: inline-block; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1 { color: #333; }
+        .pay-btn { background: #007bff; color: white; padding: 12px 24px; border: none; border-radius: 5px; font-size: 18px; cursor: pointer; text-decoration: none; display: inline-block; }
+        .pay-btn:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>Какой сегодня день?</h1>
+        <p>Узнайте самую актуальную дату прямо сейчас!</p>
+        <p>Стоимость: <b>10 рублей / 0.1 USDT</b></p>
+        <!-- Ссылка ведет на создание счета (здесь заглушка, заменяется на ссылку от платежки) -->
+        <a href="/pay" class="pay-btn">Оплатить доступ</a>
+    </div>
+</body>
+</html>
+"""
+
+# Страница, которая открывается ПОСЛЕ оплаты
+DATE_HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Сегодняшняя дата</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 15%; background: #e8f5e9; }
+        .box { background: white; padding: 40px; display: inline-block; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: 2px solid #4caf50; }
+        h1 { color: #2e7d32; font-size: 48px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <p>Спасибо за оплату! Сегодня:</p>
+        <h1>{date_str}</h1>
+        <p>Возвращайтесь завтра!</p>
+    </div>
+</body>
+</html>
+"""
+
+@app.get("/", response_class=HTMLResponse)
+async def read_root():
+    return INDEX_HTML
+
+@app.get("/pay")
+async def pay_redirect():
+    # В реальном приложении здесь отправляется запрос к API CryptoBot/ЮMoney,
+    # получается ссылка на оплату, и юзер редиректится туда.
+    # Для демонстрации сразу переводим на страницу «успешной оплаты».
+    return HTMLResponse(content=DATE_HTML.format(date_str=datetime.date.today().strftime("%d.%m.%Y")))
